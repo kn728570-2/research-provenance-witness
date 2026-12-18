@@ -1,0 +1,108 @@
+name: Research Provenance Witness
+
+# Dispatch only. Never add pull_request_target, issue_comment, workflow_run
+# or any trigger that runs with secrets on input from other people.
+on:
+  workflow_dispatch:
+    inputs:
+      publication_event_id:
+        description: Publication event ID (letters, digits, . _ -)
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: research-provenance-witness
+  cancel-in-progress: false
+
+env:
+  LEDGER_REPOSITORY: kn728570-2/research-evidence-ledger
+
+jobs:
+  observe-and-attest:
+    runs-on: ubuntu-24.04
+    # The ledger token lives only in this environment. Protect it with a
+    # required reviewer and a main-only deployment branch rule.
+    environment: witness
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout public witness source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Witness regression tests
+        run: python3 tests/run_all.py
+
+      - name: Independently observe evidence ledger
+        env:
+          WITNESS_LEDGER_TOKEN: ${{ secrets.LEDGER_READ_TOKEN }}
+          WITNESS_PUBLICATION_EVENT_ID: ${{ inputs.publication_event_id }}
+        run: |
+          python3 scripts/witness_observe.py \
+            --repository "$LEDGER_REPOSITORY" \
+            --publication-event-id "$WITNESS_PUBLICATION_EVENT_ID"
+
+      - name: Attest immutable witness receipt
+        id: attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: out/witness-receipt.json
+
+      - name: Bind transparency evidence to exact receipt
+        env:
+          ATTEST_BUNDLE_PATH: ${{ steps.attest.outputs.bundle-path }}
+          ATTEST_ID: ${{ steps.attest.outputs.attestation-id }}
+          ATTEST_URL: ${{ steps.attest.outputs.attestation-url }}
+        run: |
+          cp "$ATTEST_BUNDLE_PATH" out/witness-receipt.sigstore-bundle.json
+          python3 scripts/attestation_record.py \
+            --receipt out/witness-receipt.json \
+            --bundle out/witness-receipt.sigstore-bundle.json \
+            --attestation-id "$ATTEST_ID" \
+            --attestation-url "$ATTEST_URL" \
+            --output out/witness-attestation-transparency.json
+
+      - name: Optional RFC 3161 time anchor
+        run: |
+          python3 scripts/time_anchor.py \
+            --config config/tsa.json \
+            --receipt out/witness-receipt.json \
+            --out-dir out
+
+      - name: Keep witness evidence as a run artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: witness-evidence
+          path: out/
+          if-no-files-found: error
+
+  publish-release:
+    needs: observe-and-attest
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout public witness source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch witness evidence
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: witness-evidence
+          path: out
+
+      - name: Publish evidence as a permanent release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WITNESS_PUBLICATION_EVENT_ID: ${{ inputs.publication_event_id }}
+        run: |
+          python3 scripts/publish_release.py \
+            --out-dir out \
+            --publication-event-id "$WITNESS_PUBLICATION_EVENT_ID"

@@ -1,0 +1,6 @@
+{
+  "enabled": false,
+  "note": "RFC 3161 anchor is built and tested against a local test TSA only. Choose a timestamp service, commit its CA certificate under config/tsa-ca/, then set enabled, url and ca_file.",
+  "url": null,
+  "ca_file": null
+}
