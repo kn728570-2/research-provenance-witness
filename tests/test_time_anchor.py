@@ -60,7 +60,9 @@ class TimeAnchor(unittest.TestCase):
            "-days", "2", "-extfile", "ext.cnf", "-extensions", "v3_tsa",
            cwd=d)
         (d / "serial").write_text("01\n")
-        (d / "ts.cnf").write_text(TS_CONF.format(d=d))
+        # OpenSSL config treats backslash as an escape, so a Windows path
+        # must be written with forward slashes.
+        (d / "ts.cnf").write_text(TS_CONF.format(d=d.as_posix()))
 
     def local_tsa(self, query: Path) -> bytes:
         reply = self.dir / "reply.tsr"
