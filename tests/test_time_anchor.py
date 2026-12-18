@@ -5,6 +5,8 @@ This proves the query, verification and fail-closed logic. It does not
 prove that any particular public timestamp service works; the first live
 run with a configured service is that test.
 """
+import hashlib
+import ssl
 import json
 import shutil
 import subprocess
@@ -111,7 +113,12 @@ class TimeAnchor(unittest.TestCase):
         record = ta.anchor({"enabled": False}, receipt, out)
         self.assertEqual(record["status"], "NOT_CONFIGURED")
         shipped = ta.load_config(ta.ROOT / "config" / "tsa.json")
-        self.assertEqual(shipped, {"enabled": False})
+        self.assertIs(shipped["enabled"], True)
+        self.assertEqual(shipped["url"], "http://timestamp.digicert.com")
+        # Pin the trust root: changing it must be a deliberate, tested edit.
+        pem = shipped["ca_file"].read_text(encoding="ascii")
+        self.assertEqual(hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem)).hexdigest(),
+                         "552f7bdcf1a7af9e6ce672017f4f12abf77240c78e761ac203d1d9d20ac89988")
         bad = out / "bad.json"
         for cfg in ({"enabled": True, "url": "file:///etc/passwd",
                      "ca_file": "config/tsa.json"},
