@@ -94,6 +94,14 @@ class WorkflowPolicy(unittest.TestCase):
         self.assertEqual(WORKFLOW.count("persist-credentials: false"),
                          WORKFLOW.count("actions/checkout@"))
 
+    def test_attest_and_job_limits(self):
+        self.assertIn("create-storage-record: false", WORKFLOW)
+        self.assertNotIn("artifact-metadata", WORKFLOW.replace(
+            "artifact-metadata: write,", "").split("permissions:", 1)[1]
+            .replace("# The storage record needs artifact-metadata: write, "
+                     "which this", ""))
+        self.assertEqual(WORKFLOW.count("timeout-minutes:"), 2)
+
     @unittest.skipIf(os.name == "nt", "POSIX shell test")
     def test_hostile_event_id_is_data(self):
         observe = [b for b in run_blocks(WORKFLOW)

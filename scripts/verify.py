@@ -6,8 +6,8 @@
   verify.py chain    M0 M1 [M2 ...]         (oldest first)
   verify.py time     --receipt R --tsr T --ca CA.pem [--untrusted I.pem]
 
-Run `gh attestation verify R --repo <witness repo>` first; it proves the
-receipt came from the witness workflow. These checks then tie the receipt
+Run `gh attestation verify` on each release's receipt first (see VERIFY.md
+for the full flags); it proves the receipt came from the witness workflow. These checks then tie the receipt
 to the manifest, an item to the manifest, and manifests to each other.
 """
 from __future__ import annotations
@@ -54,18 +54,19 @@ def cmd_receipt(args):
 
 def cmd_item(args):
     manifest = manifest_policy.validate(Path(args.manifest).read_bytes())
-    salt = bytes.fromhex(args.salt)
+    try:
+        salt = bytes.fromhex(args.salt)
+    except ValueError:
+        fail("SALT_NOT_HEX")
     if len(salt) != 32:
         fail("SALT_LENGTH")
     data = Path(args.file).read_bytes()
-    digest = sha(salt + data)
     for item in manifest["items"]:
         if item["id"] == args.id:
-            if item["salted_sha256"] != digest:
+            if item["salted_sha256"] != manifest_policy.item_digest(
+                    item["id"], salt, data):
                 fail("ITEM_DIGEST_MISMATCH")
-            if item["size_bytes"] != len(data):
-                fail("ITEM_SIZE_MISMATCH")
-            return {"id": item["id"], "source_commit": item["source_commit"],
+            return {"id": item["id"],
                     "manifest_sequence": manifest["sequence"]}
     fail("ITEM_NOT_IN_MANIFEST")
 
@@ -135,6 +136,8 @@ def main(argv=None):
                   "chain": cmd_chain, "time": cmd_time}[args.cmd](args)
     except manifest_policy.ManifestError as exc:
         fail(str(exc))
+    except (OSError, ValueError, KeyError) as exc:
+        fail(f"INPUT_ERROR: {type(exc).__name__}")
     print(json.dumps({"result": "PASS", **result}, sort_keys=True))
     return result
 

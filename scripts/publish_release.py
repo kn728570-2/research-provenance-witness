@@ -60,7 +60,8 @@ def main(argv=None, env=None, runner=subprocess.run):
                          .read_text(encoding="utf-8"))
     obs = receipt["ledger_observation"]
     run_id = env["GITHUB_RUN_ID"]
-    tag = f"witness-{args.publication_event_id}-run{run_id}"
+    attempt = env.get("GITHUB_RUN_ATTEMPT", "1")
+    tag = f"witness-{args.publication_event_id}-run{run_id}-a{attempt}"
     notes = (
         f"Ledger commit {obs['observed_ledger_commit']}, manifest "
         f"sequence {obs['manifest_sequence']} with "
