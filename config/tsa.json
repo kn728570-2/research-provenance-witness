@@ -1,6 +1,6 @@
 {
-  "enabled": false,
-  "note": "RFC 3161 anchor is built and tested against a local test TSA only. Choose a timestamp service, commit its CA certificate under config/tsa-ca/, then set enabled, url and ca_file.",
-  "url": null,
-  "ca_file": null
+  "enabled": true,
+  "note": "DigiCert public RFC 3161 service. Trust root: DigiCert Trusted Root G4, exported from the Windows trusted root store on 2026-12-18, SHA-256 fingerprint 552f7bdcf1a7af9e6ce672017f4f12abf77240c78e761ac203d1d9d20ac89988.",
+  "url": "http://timestamp.digicert.com",
+  "ca_file": "config/tsa-ca/digicert-trusted-root-g4.pem"
 }

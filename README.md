@@ -39,7 +39,7 @@ and title, so keep it neutral (a date or counter).
    public Sigstore instance and transparency log are used only when this
    repository is public, so it must be public before the first run.
 4. Optionally it gets an RFC 3161 timestamp token for the receipt digest from
-   an independent timestamp authority (off until a service is chosen).
+   an independent timestamp authority (DigiCert, see `config/tsa.json`).
 5. The receipt, manifest, Sigstore bundle and sidecars are published as a
    GitHub release, so they do not expire.
 
@@ -58,7 +58,8 @@ optional RFC 3161 anchor.
 
 ## Status
 
-Built and tested offline on 2026-12-18. Not yet run live. The RFC 3161 path
-is tested only against a throwaway local timestamp authority.
+Run live since 2026-12-18. The RFC 3161 anchor was enabled after the first two
+runs, so their releases record it as `NOT_CONFIGURED`. The automated tests use
+a throwaway local timestamp authority.
 
 Run the tests with `python3 tests/run_all.py` (Python 3.10+, openssl).
