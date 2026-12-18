@@ -1,8 +1,8 @@
 # Provenance Witness Protocol v1.1
 
 Status: BUILT, NOT YET RUN LIVE. Effective 2026-12-18.
-Supersedes nothing: v1.0 (`kn728570/rca-provenance-witness`) stays as its
-own historical record.
+Supersedes nothing: an earlier v1.0 witness stays as its own historical
+record.
 
 ## Actors and authorities
 
