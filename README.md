@@ -48,8 +48,7 @@ Owner setup and token safety: [SECURITY.md](SECURITY.md).
 
 ## Lineage
 
-Adapted from the v1.0 witness at `kn728570/rca-provenance-witness`
-(commit `41a19b5`, Sept 22, 2026), keeping its rule: **derive the commit;
+Adapted from an earlier v1.0 witness (September 2026), keeping its rule: **derive the commit;
 never receive the commit to be checked.** Changes in v1.1: a hash-only
 ledger instead of a research repo, raw GitHub responses kept private,
 dispatch inputs passed only through environment variables, actions pinned to
