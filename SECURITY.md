@@ -2,7 +2,13 @@
 
 None of this is done by the code. Each step is the repository owner's.
 
-## Before the first run
+## Before the first run (order matters)
+
+**Do not dispatch the workflow until the repository is public and every step
+below is done. Do not do rehearsal runs with real ledger content.** On a
+private repository, attestations go to GitHub's private Sigstore instance, not
+the public log, and the first run's logged time is the earliest time anyone
+can prove.
 
 1. **Ledger token.** Create a fine-grained personal access token from the
    account that owns the ledger: repository access limited to
@@ -17,8 +23,14 @@ None of this is done by the code. Each step is the repository owner's.
    Actions to create or approve pull requests.
 4. **Repository settings.** Secret scanning and push protection on. No other
    collaborators. Protect `main` (no force-push, no deletion).
-5. **Visibility.** Make this repository public only after reading every
-   file in it.
+5. **Immutable releases.** In repository settings, enable immutable
+   releases so a published release and its tag cannot be edited or deleted.
+6. **Visibility.** Read every file in this repository, then make it public.
+   Only after that, dispatch the first run, with a neutral event ID (a date
+   or counter). The ledger's `witness` token is stored in the environment
+   before this, never in a repository secret.
+7. **Check the first release.** Run the VERIFY.md commands on it before
+   citing it anywhere.
 
 ## Why this is safe in a public repository
 
@@ -38,6 +50,12 @@ None of this is done by the code. Each step is the repository owner's.
 Create the new token first, replace `LEDGER_READ_TOKEN` in the `witness`
 environment, run the witness once, then revoke the old token. Repeat before
 each expiry.
+
+## Operating notes
+
+Dispatch one run at a time. GitHub keeps only one pending run per concurrency
+group, so a quick second dispatch can drop the first pending one. A re-run
+attempt gets its own release tag (`-a<attempt>`).
 
 ## Logs
 

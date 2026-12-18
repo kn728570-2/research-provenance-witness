@@ -8,13 +8,14 @@ caller can tell the witness which commit or manifest to expect.
 
 Raw GitHub responses stay inside the run. Only their SHA-256 digests go in
 the receipt. The manifest itself is published, because it holds only opaque
-IDs and salted digests (see manifest_policy.py).
+IDs and salted digests (no sizes or source commits) (see manifest_policy.py).
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -30,6 +31,19 @@ SELECTED_HEADERS = ("etag", "last-modified", "x-github-api-version-selected")
 USER_AGENT = "research-provenance-witness-v1.1"
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuse redirects so the Authorization header is never re-sent."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code,
+                                     "REDIRECT_REFUSED", headers, fp)
+
+
+def default_opener(request, timeout=30):
+    return urllib.request.build_opener(_NoRedirect).open(request,
+                                                         timeout=timeout)
+
+
 def _request(url: str, token: str, accept: str, opener):
     request = urllib.request.Request(url, method="GET", headers={
         "Accept": accept,
@@ -43,7 +57,7 @@ def _request(url: str, token: str, accept: str, opener):
     return body, headers
 
 
-def fetch_ledger_ref(token: str, opener=urllib.request.urlopen):
+def fetch_ledger_ref(token: str, opener=default_opener):
     branch = urllib.parse.quote(LEDGER_BRANCH, safe="")
     url = f"{API_BASE}/repos/{LEDGER_REPOSITORY}/git/ref/heads/{branch}"
     body, headers = _request(url, token, "application/vnd.github+json",
@@ -53,7 +67,7 @@ def fetch_ledger_ref(token: str, opener=urllib.request.urlopen):
 
 
 def fetch_manifest_at(commit: str, token: str,
-                      opener=urllib.request.urlopen) -> bytes:
+                      opener=default_opener) -> bytes:
     if not HEX_OBJECT_ID.fullmatch(commit):
         raise ValueError("LEDGER_COMMIT_NOT_DERIVED")
     path = urllib.parse.quote(MANIFEST_PATH, safe="")
@@ -148,7 +162,7 @@ def parse_args(argv=None):
     return parser.parse_args(argv)
 
 
-def run(argv=None, env=None, opener=urllib.request.urlopen) -> dict:
+def run(argv=None, env=None, opener=default_opener) -> dict:
     env = os.environ if env is None else env
     args = parse_args(argv)
     refuse_outside_main(env)

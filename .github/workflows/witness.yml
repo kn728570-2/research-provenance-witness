@@ -1,5 +1,7 @@
 name: Research Provenance Witness
 
+# Dispatch one run at a time: GitHub keeps only one pending run per
+# concurrency group and cancels older pending ones.
 # Dispatch only. Never add pull_request_target, issue_comment, workflow_run
 # or any trigger that runs with secrets on input from other people.
 on:
@@ -22,6 +24,7 @@ env:
 jobs:
   observe-and-attest:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     # The ledger token lives only in this environment. Protect it with a
     # required reviewer and a main-only deployment branch rule.
     environment: witness
@@ -52,6 +55,9 @@ jobs:
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: out/witness-receipt.json
+          # The storage record needs artifact-metadata: write, which this
+          # job deliberately does not hold. A file subject does not need it.
+          create-storage-record: false
 
       - name: Bind transparency evidence to exact receipt
         env:
@@ -84,6 +90,7 @@ jobs:
   publish-release:
     needs: observe-and-attest
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:

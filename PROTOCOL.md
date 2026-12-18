@@ -32,17 +32,19 @@ code. No expected commit, manifest digest or equivalent is accepted.
    observed ledger commit.
 3. `GET /repos/{ledger}/contents/EVIDENCE_MANIFEST.json?ref={commit}` (raw).
 4. Validate the manifest against the allow-list policy
-   (`scripts/manifest_policy.py`): exact field set, opaque sequential IDs,
-   hex digests, canonical bytes, no duplicates.
+   (`scripts/manifest_policy.py`): exact field set (V2: items hold only `id`
+   and `salted_sha256`), opaque sequential IDs, hex digests, canonical bytes,
+   no duplicates.
 5. Write `witness-receipt.json` (compact canonical JSON) with the derived
    commit, manifest digest, sequence, item count, previous-manifest digest,
    SHA-256 of the raw ref response and headers, and run identity.
+   Item count, sequence and run time are public by design.
 6. Attest the receipt unchanged. Bind the Sigstore bundle to the exact
    receipt digest in `witness-attestation-transparency.json`.
 7. Optionally obtain and verify an RFC 3161 token over the receipt digest
    (`witness-receipt.tsr`, recorded in `witness-time-anchor.json`).
 8. Publish everything as a release named
-   `witness-<event>-run<run id>`.
+   `witness-<event>-run<run id>-a<attempt>`.
 
 Raw GitHub responses are never written to artifacts. Only their digests are.
 
@@ -74,12 +76,31 @@ missing transparency entry stops the run. A failed or unconfigured time
 anchor is recorded as such and never awards the strong state; it does not
 remove states already earned.
 
+## Hash construction (frozen with schema EVIDENCE_MANIFEST_V2)
+
+`salted_sha256 = SHA-256( "EVIDENCE_LEDGER_V1" || 0x00 || id || 0x00 || salt ||
+file_bytes )`, where `id` is the ASCII item ID (`EV-` and six digits), `salt` is
+exactly 32 random bytes and `file_bytes` is the file as stored. The sequence
+number, item count and run time are public. Sizes and source commits are not in
+the manifest.
+
 ## What a reviewer can and cannot conclude
 
-Can: a disclosed file existed exactly as shown by the logged time; the
-ledger was read blind by this workflow at a named commit; ledger history was
-only appended to between published releases.
+Can: a disclosed file matches a salted digest in a manifest that this
+workflow's code observed in the private ledger's main branch, and that the
+receipt for that observation was publicly logged by the logged time. Across
+the releases that remain published, ledger manifests were only appended to.
 
-Cannot: that the data is correct or complete; anything before the first
-witness run; independence from the ledger owner, who controls the ledger,
-this repository and the token.
+Cannot: that the data is correct or complete or who authored it; anything
+before the first witness run (chronology starts there; git commit dates in
+the ledger are author-controlled and are not evidence of time); that the
+ledger repository itself was untampered, since an outsider cannot read it and
+sees only the manifest bytes and their digest; independence from the ledger
+owner, who controls the ledger, this repository, the token and when each run
+is dispatched; or the contents of releases the owner later deletes (enable
+immutable releases to reduce that risk).
+
+## Operating rule
+
+Dispatch one run at a time. GitHub keeps only one pending run per concurrency
+group and cancels older pending ones.

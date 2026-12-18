@@ -40,6 +40,16 @@ class Observe(unittest.TestCase):
             self.assertNotIn(TOKEN, text)
             self.assertNotIn('"node_id"', text)
 
+    def test_redirects_are_refused(self):
+        import urllib.error
+        import urllib.request
+        handler = wo._NoRedirect()
+        req = urllib.request.Request("https://api.github.com/x",
+                                     headers={"Authorization": "Bearer t"})
+        with self.assertRaises(urllib.error.HTTPError):
+            handler.redirect_request(req, None, 302, "Found", {},
+                                     "https://evil.example/")
+
     def test_fail_closed(self):
         with self.assertRaises(Exception):
             self.run_witness(FakeGitHub(b'{"items": []}\n'))

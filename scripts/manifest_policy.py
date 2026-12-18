@@ -1,25 +1,29 @@
 #!/usr/bin/env python3
 """Allow-list policy for EVIDENCE_MANIFEST.json.
 
-The ledger may hold only opaque item IDs, salted SHA-256 digests, sizes and
-source commit IDs. Any other field, any non-canonical byte layout, duplicate
+The ledger may hold only opaque item IDs and salted SHA-256 digests, plus the
+manifest-level sequence number and chain digest. Sizes, source commits, paths
+and labels stay in the owner's private salts file. Any other field, any non-canonical byte layout, duplicate
 keys or duplicate items make the manifest invalid, so nothing descriptive can
 be smuggled into a published manifest.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sys
 
-SCHEMA_VERSION = "EVIDENCE_MANIFEST_V1"
-HASH_CONSTRUCTION = "sha256(salt || file_bytes); salt is 32 random bytes"
+SCHEMA_VERSION = "EVIDENCE_MANIFEST_V2"
+HASH_CONSTRUCTION = (
+    'sha256("EVIDENCE_LEDGER_V1" 0x00 || id_ascii 0x00 || salt || file_bytes);'
+    ' id is "EV-" plus six digits; salt is 32 random bytes')
+DOMAIN = b"EVIDENCE_LEDGER_V1\x00"
 TOP_KEYS = {"schema_version", "sequence", "previous_manifest_sha256",
             "hash_construction", "items"}
-ITEM_KEYS = {"id", "salted_sha256", "size_bytes", "source_commit"}
+ITEM_KEYS = {"id", "salted_sha256"}
 ITEM_ID = re.compile(r"^EV-[0-9]{6}$")
 HEX_SHA256 = re.compile(r"^[0-9a-f]{64}$")
-HEX_OBJECT_ID = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
 MAX_BYTES = 5 * 1024 * 1024
 MAX_ITEMS = 50000
 
@@ -37,6 +41,19 @@ def _no_duplicate_keys(pairs):
     keys = [k for k, _ in pairs]
     need(len(keys) == len(set(keys)), "DUPLICATE_KEY")
     return dict(pairs)
+
+
+def item_digest(item_id: str, salt: bytes, data: bytes) -> str:
+    """Salted, domain-separated digest of one evidence file.
+
+    Bytes hashed, in order: the ASCII text EVIDENCE_LEDGER_V1, a zero byte,
+    the item ID as ASCII (for example EV-000001), a zero byte, the 32-byte
+    salt, then the file's bytes.
+    """
+    need(ITEM_ID.fullmatch(item_id) is not None, "ITEM_ID_FORMAT")
+    need(isinstance(salt, bytes) and len(salt) == 32, "SALT_LENGTH")
+    return hashlib.sha256(DOMAIN + item_id.encode("ascii") + b"\x00"
+                          + salt + data).hexdigest()
 
 
 def serialize(manifest: dict) -> bytes:
@@ -79,12 +96,6 @@ def validate(raw: bytes) -> dict:
         need(isinstance(item["salted_sha256"], str)
              and HEX_SHA256.fullmatch(item["salted_sha256"]) is not None,
              "ITEM_DIGEST")
-        size = item["size_bytes"]
-        need(type(size) is int and size >= 0, "ITEM_SIZE")
-        commit = item["source_commit"]
-        need(commit is None or (isinstance(commit, str)
-             and HEX_OBJECT_ID.fullmatch(commit) is not None),
-             "ITEM_SOURCE_COMMIT")
         need(item["id"] not in seen_ids, "DUPLICATE_ID")
         need(item["salted_sha256"] not in seen_hashes, "DUPLICATE_DIGEST")
         seen_ids.add(item["id"])
